@@ -44,6 +44,34 @@ rmmod r8188eu rtl8xxxu 8188eu
 modprobe 8188eu
 ```
 
+# Backup & Revert (keep stock drivers safe)
+Note: `rmmod` only unloads a driver from memory (RAM) for the current session; it does **not** delete the driver files on disk. To also keep a local backup inside `backup/$(uname -r)/` before switching drivers:
+
+### 1. Save a local backup
+```bash
+KVER=$(uname -r)
+mkdir -p "backup/$KVER"
+find "/lib/modules/$KVER/kernel/drivers" \( -name 'r8188eu.ko*' -o -name 'rtl8xxxu.ko*' \) -exec cp -p {} "backup/$KVER/" \;
+[ -f /etc/modprobe.d/realtek.conf ] && cp -p /etc/modprobe.d/realtek.conf "backup/$KVER/realtek.conf.bak"
+```
+
+### 2. Unload conflicting modules and load `8188eu` (without rebooting)
+```bash
+sudo modprobe -r r8188eu rtl8xxxu 8188eu 2>/dev/null || true
+sudo modprobe 8188eu
+```
+
+### 3. Revert back to the stock kernel driver in the future
+```bash
+sudo modprobe -r 8188eu 2>/dev/null || true
+sudo make uninstall
+sudo rm -f /etc/modprobe.d/realtek.conf
+# If stock module files were deleted or moved, restore them from backup/$(uname -r)/:
+# sudo cp -p backup/$(uname -r)/rtl8xxxu.ko* /lib/modules/$(uname -r)/kernel/drivers/net/wireless/realtek/rtl8xxxu/
+sudo depmod -a "$(uname -r)"
+sudo modprobe rtl8xxxu || sudo modprobe r8188eu
+```
+
 # MONITOR MODE howto
 Use these steps to enter monitor mode.
 ```
